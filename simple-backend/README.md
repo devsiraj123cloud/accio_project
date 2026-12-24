@@ -1,19 +1,19 @@
 # Krikbuzz — Beginner-Friendly Backend
 
-This folder is a small learning version of the backend in the main project. The original backend is not changed.
+This folder contains a small learning version of the original backend. The original application remains unchanged.
 
 ## Why is this version simpler?
 
-The original backend uses several separate files, MongoDB, WebSockets, authentication, background jobs, and other services.
+The original backend uses multiple files, MongoDB, WebSockets, authentication, background jobs, and several services.
 
-This learning version starts with the basic ideas:
+This version starts with:
 - One Express server file.
-- A small array containing one demo match.
-- A second array containing ball-by-ball records.
+- JavaScript arrays for demo match and ball data.
 - Simple API routes.
-- A simple endpoint that generates one delivery.
+- A small cricket simulator.
+- Clear comments and beginner-friendly variable names.
 
-**Important:** This is an educational version, not a complete replacement for the original application. It does not include login, MongoDB persistence, WebSockets, predictions, chat, AI commentary, or the full cricket rules. Data resets when the server restarts.
+**Limitations:** This is a learning version, not yet a complete replacement. It does not include login, MongoDB persistence, WebSockets, predictions, chat, AI commentary, extras such as wides/no-balls, or a complete multi-innings match. Data resets when the server restarts.
 
 ## 1. Install
 
@@ -30,47 +30,44 @@ npm install
 npm run dev
 ```
 
-The server runs at:
-
-```
-http://localhost:4000
-```
+The server runs at `http://localhost:4000`.
 
 ## 3. Try the APIs
 
-You can use a browser for GET requests, or Postman/Thunder Client for all requests.
+Use a browser for GET requests, or Postman/Thunder Client for all requests.
 
 | Method | URL | What it does |
 |---|---|---|
 | GET | `/api/health` | Checks whether the server is running |
 | GET | `/api/matches` | Returns all matches |
 | GET | `/api/matches/demo` | Returns the demo match |
-| GET | `/api/matches/demo/balls` | Returns deliveries recorded so far |
+| GET | `/api/matches/demo/balls` | Returns all generated deliveries |
 | POST | `/api/matches/demo/simulate` | Generates one delivery and updates the score |
 
-For the POST request, no request body is required.
+The POST request does not need a request body. Send it repeatedly to simulate more deliveries.
 
-## 4. Understand the request flow
+## 4. What happens when we simulate a delivery?
 
-For example, when you send:
-
-`POST /api/matches/demo/simulate`
+For `POST /api/matches/demo/simulate`:
 
 1. Express receives the request.
-2. The code finds the match whose id is `demo`.
-3. It randomly chooses the runs for this delivery.
-4. It updates the match score.
-5. It creates a ball record and stores it in the `balls` array.
-6. It sends the new ball and updated score back as JSON.
+2. The code finds the match with id `demo`.
+3. It checks whether the innings has finished.
+4. It randomly selects runs or a wicket.
+5. It updates the match score.
+6. It saves a delivery record in the `balls` array.
+7. It sends the new delivery and updated score as JSON.
 
-## 5. Read the code in this order
+This simple simulator counts only legal balls. It does not yet simulate wides or no-balls.
 
-1. Create the Express app.
-2. Read the middleware lines.
-3. Understand the `matches` and `balls` arrays.
-4. Read the health-check route.
-5. Read the GET match routes.
-6. Read the POST simulate route.
-7. Finally, understand `app.listen()`.
+## 5. Understand the code in this order
+
+1. `express()` creates the server application.
+2. Middleware prepares incoming requests.
+3. `matches` and `balls` store our demo data.
+4. `getOvers()` converts legal balls into cricket overs.
+5. GET routes return match information.
+6. The POST simulate route generates a delivery.
+7. `app.listen()` starts the server.
 
 The goal is to understand how a request enters the backend, how the code processes it, and how a response is returned.
