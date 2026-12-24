@@ -1,8 +1,7 @@
 // --------------------------------------------------
 // SIMPLE KRIKBUZZ BACKEND
-// This version is written for learning.
-// It keeps data in arrays instead of using MongoDB.
-// When you restart the server, the demo data resets.
+// A beginner-friendly version for learning Express.
+// Data is stored in arrays, so it resets when the server restarts.
 // --------------------------------------------------
 
 import express from "express";
@@ -11,12 +10,11 @@ import cors from "cors";
 const app = express();
 const PORT = 4000;
 
-// Middleware: allow frontend requests and read JSON request bodies.
+// Middleware runs before the route handlers.
 app.use(cors());
 app.use(express.json());
 
-// Demo match data.
-// In the original project, this information is stored in MongoDB.
+// Our demo match. Later, we can replace this array with MongoDB.
 const matches = [
   {
     id: "demo",
@@ -25,14 +23,24 @@ const matches = [
     status: "live",
     runs: 0,
     wickets: 0,
-    ballsBowled: 0
+    legalBalls: 0,
+    maxOvers: 20
   }
 ];
 
-// Store every generated delivery here.
+// Every delivery is stored here.
 const balls = [];
 
-// 1. Health check: tells us whether the server is running.
+// Convert legal balls into cricket overs.
+// Example: 13 legal balls becomes 2.1 overs.
+function getOvers(legalBalls) {
+  const completeOvers = Math.floor(legalBalls / 6);
+  const ballsInCurrentOver = legalBalls % 6;
+
+  return `${completeOvers}.${ballsInCurrentOver}`;
+}
+
+// 1. Check whether the server is running.
 app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
@@ -40,12 +48,12 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// 2. Get all matches.
+// 2. Get every match.
 app.get("/api/matches", (req, res) => {
   res.json(matches);
 });
 
-// 3. Get one match using its id.
+// 3. Get one match by its id.
 app.get("/api/matches/:matchId", (req, res) => {
   const match = matches.find(
     (item) => item.id === req.params.matchId
@@ -58,7 +66,7 @@ app.get("/api/matches/:matchId", (req, res) => {
   res.json(match);
 });
 
-// 4. Get all ball-by-ball records for a match.
+// 4. Get all deliveries for one match.
 app.get("/api/matches/:matchId/balls", (req, res) => {
   const matchBalls = balls.filter(
     (ball) => ball.matchId === req.params.matchId
@@ -67,8 +75,7 @@ app.get("/api/matches/:matchId/balls", (req, res) => {
   res.json(matchBalls);
 });
 
-// 5. Generate one demo delivery.
-// This is a deliberately small version of the original simulator.
+// 5. Generate one delivery and update the score.
 app.post("/api/matches/:matchId/simulate", (req, res) => {
   const match = matches.find(
     (item) => item.id === req.params.matchId
@@ -78,49 +85,72 @@ app.post("/api/matches/:matchId/simulate", (req, res) => {
     return res.status(404).json({ error: "Match not found" });
   }
 
-  if (match.wickets >= 10 || match.ballsBowled >= 120) {
+  const maximumLegalBalls = match.maxOvers * 6;
+  const inningsFinished =
+    match.wickets >= 10 || match.legalBalls >= maximumLegalBalls;
+
+  if (inningsFinished) {
+    match.status = "finished";
     return res.status(400).json({ error: "Innings has finished" });
   }
 
-  // Pick a simple random outcome: 0, 1, 2, 3, 4, or 6 runs.
-  const possibleRuns = [0, 1, 2, 3, 4, 6];
-  const runsScored = possibleRuns[
-    Math.floor(Math.random() * possibleRuns.length)
+  // Repeated values make some outcomes more likely than others.
+  // "W" means wicket.
+  const possibleOutcomes = [0, 0, 0, 1, 1, 2, 2, 4, 4, 6, "W"];
+  const outcome = possibleOutcomes[
+    Math.floor(Math.random() * possibleOutcomes.length)
   ];
 
-  // Update the match score.
-  match.runs += runsScored;
-  match.ballsBowled += 1;
+  const isWicket = outcome === "W";
+  const runsScored = isWicket ? 0 : outcome;
 
-  // Create a record for this delivery.
+  // Update the match totals.
+  match.runs += runsScored;
+
+  if (isWicket) {
+    match.wickets += 1;
+  }
+
+  // This simple version generates only legal deliveries.
+  match.legalBalls += 1;
+
+  if (match.wickets >= 10 || match.legalBalls >= maximumLegalBalls) {
+    match.status = "finished";
+  }
+
+  // Save details about this delivery.
   const newBall = {
     matchId: match.id,
-    ballNumber: match.ballsBowled,
+    ballNumber: match.legalBalls,
     runs: runsScored,
-    message: runsScored === 0
-      ? "Dot ball"
-      : runsScored === 4
-        ? "FOUR!"
-        : runsScored === 6
-          ? "SIX!"
-          : `${runsScored} run(s)`
+    wicket: isWicket,
+    message: isWicket
+      ? "WICKET!"
+      : runsScored === 0
+        ? "Dot ball"
+        : runsScored === 4
+          ? "FOUR!"
+          : runsScored === 6
+            ? "SIX!"
+            : `${runsScored} run(s)`
   };
 
-  // Save the delivery in our array.
   balls.push(newBall);
 
-  // Send the updated delivery and score to the client.
+  // Return the delivery and the latest scoreboard.
   res.status(201).json({
     ball: newBall,
     score: {
       runs: match.runs,
       wickets: match.wickets,
-      ballsBowled: match.ballsBowled
+      legalBalls: match.legalBalls,
+      overs: getOvers(match.legalBalls),
+      status: match.status
     }
   });
 });
 
-// Start listening for requests.
+// Start the server and wait for incoming requests.
 app.listen(PORT, () => {
   console.log(`Simple Krikbuzz backend running at http://localhost:${PORT}`);
 });
