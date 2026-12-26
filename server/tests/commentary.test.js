@@ -4,10 +4,8 @@ import { Ball } from '../src/models/Ball.js';
 import { enqueueCommentary } from '../src/services/commentaryQueue.js';
 
 const providerEnvKeys = [
-  'LLM_API_KEY',
-  'LLM_BASE_URL',
-  'LLM_MODEL',
-  'HF_MODEL',
+  'LLM_COMMENTARY_MODEL',
+  'LLM_SUMMARY_MODEL',
   'GROQ_API_KEY',
   'GROK_API_KEY',
   'XAI_API_KEY',
@@ -44,8 +42,8 @@ test('batches three ball commentaries into one model request', async () => {
   let timeout;
 
   for (const key of providerEnvKeys) delete process.env[key];
-  process.env.LLM_API_KEY = 'test-key';
-  process.env.LLM_BASE_URL = 'https://llm.example.test/v1/chat/completions';
+  process.env.GROQ_API_KEY = 'test-key';
+  process.env.LLM_COMMENTARY_MODEL = 'test-model';
   globalThis.fetch = async (_url, options) => {
     requestCount += 1;
     const request = JSON.parse(options.body);

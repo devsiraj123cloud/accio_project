@@ -46,13 +46,22 @@ export function createChatRoutes(hub = null) {
       }
 
       const mod = await moderateMessage(cleanText);
-      if (!mod.allowed) {
+
+// Moderation provider unavailable or returned an invalid response.
+      if (mod.allowed === null) {
+         res.set('Retry-After', '5');
+         return res.status(503).json({
+          error: 'Chat moderation is temporarily unavailable. Please try again.',
+          reason: mod.reason,
+         });
+       }
+      
+      if (mod.allowed === false) {
         return res.status(422).json({
           error: 'Message blocked by moderation',
           reason: mod.reason,
-        });
-      }
-
+       });
+     }
       const message = await ChatMessage.create({
         matchId,
         userId: req.user.id,

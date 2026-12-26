@@ -32,6 +32,7 @@ const providerEnvKeys = [
   'LLM_API_KEY',
   'LLM_BASE_URL',
   'LLM_MODEL',
+  'LLM_ASK_MODEL',
   'GROQ_API_KEY',
   'GROK_API_KEY',
   'XAI_API_KEY',
@@ -45,8 +46,8 @@ function withMockProvider(fetchMock, run) {
   );
   const originalFetch = globalThis.fetch;
   for (const key of providerEnvKeys) delete process.env[key];
-  process.env.LLM_API_KEY = 'test-key';
-  process.env.LLM_BASE_URL = 'https://llm.example.test/v1/chat/completions';
+  process.env.GROQ_API_KEY = 'test-key';
+  process.env.LLM_ASK_MODEL = 'test-model';
   globalThis.fetch = fetchMock;
 
   return Promise.resolve()

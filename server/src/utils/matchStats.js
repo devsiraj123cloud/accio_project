@@ -54,7 +54,10 @@ export function computeMatchFacts(match, balls) {
         legalBalls: 0,
       };
       entry.runsConceded += b.runs || 0;
-      if (b.wicket) entry.wickets += 1;
+      // Run-outs count as team wickets, but are not credited to the bowler.
+      if(b.wicket && b.wicketType !== 'run-out'){
+        entry.wickets += 1;
+      }
       if (b.legal !== false) entry.legalBalls += 1;
       bowlingMap.set(b.bowler, entry);
     }

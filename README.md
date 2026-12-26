@@ -19,7 +19,7 @@ A real-time cricket match centre for following the action ball by ball. Krikbuzz
 | Frontend | Next.js 15, React 19 |
 | Backend | Node.js, Express, WebSocket (`ws`) |
 | Database | MongoDB 7, Mongoose |
-| AI | OpenAI-compatible provider (Groq recommended) with deterministic fallbacks |
+| AI | Groq with deterministic fallbacks |
 
 ## Run locally
 
@@ -63,14 +63,13 @@ npm run dev
 
 Open `http://localhost:3000` in your browser.
 
+## Deploy
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Vercel, Render, MongoDB Atlas, and Upstash setup.
+
 ## Demo admin account
 
-The server seeds a local admin account for development:
-
-- Email: `admin@krikbuzz.live`
-- Password: `admin123`
-
-Change these credentials before using the app beyond local development.
+The server creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `server/.env`. Set a unique password with at least 12 characters before starting the backend. Do not use development credentials in a hosted deployment.
 
 ## Useful commands
 

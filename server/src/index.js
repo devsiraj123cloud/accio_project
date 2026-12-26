@@ -24,7 +24,10 @@ export function createApp(hub = null, hooks = {}) {
 
   app.get('/api/health', (_req, res) => {
     const dbState = mongoose.connection.readyState === 1 ? 'connected' : 'disconnected';
-    res.json({ status: 'ok', db: dbState });
+    res.status(dbState === 'connected' ? 200 : 503).json({
+      status: dbState === 'connected' ? 'ok' : 'unavailable',
+      db: dbState,
+    });
   });
 
   app.use('/api/auth', authRoutes);
@@ -43,6 +46,9 @@ async function start() {
     console.log('Connected to MongoDB');
     await seedAdminIfNeeded();
   } catch (err) {
+    if (process.env.NODE_ENV === 'production') {
+      throw err;
+    }
     console.warn('MongoDB not connected yet (starting server anyway):', err.message);
   }
 
@@ -65,9 +71,15 @@ async function start() {
 
   server.listen(port, () => {
     console.log(`Krikbuzz Live server listening on http://localhost:${port}`);
-    if (mongoose.connection.readyState === 1) {
-      startDemoSimulator(hub, hooks);
-    }
+    if (
+  mongoose.connection.readyState === 1 &&
+  process.env.START_DEMO_SIMULATOR !== 'false'
+) {
+  startDemoSimulator(hub, hooks);
+  console.log('Demo simulator enabled on this instance');
+} else if (process.env.START_DEMO_SIMULATOR === 'false') {
+  console.log('Demo simulator disabled on this instance');
+}
   });
 }
 
