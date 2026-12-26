@@ -1,6 +1,6 @@
 import { Ball } from '../models/Ball.js';
 import { Match } from '../models/Match.js';
-import { callHuggingFaceChat, getConfiguredProviderInfo } from './hfClient.js';
+import { callGeminiChat, callHuggingFaceChat, getConfiguredProviderInfo } from './hfClient.js';
 import { computeMatchFacts, answerQuestionFromFacts, isOutOfScopeQuestion } from '../utils/matchStats.js';
 
 function fallbackCommentary(ball) {
@@ -125,8 +125,8 @@ export async function generateAndBroadcastCommentaryBatch(entries) {
     score: `${ballDoc.score?.runs ?? 0}/${ballDoc.score?.wickets ?? 0}`,
   }));
 
-  const response = await callHuggingFaceChat({
-    model: process.env.LLM_COMMENTARY_MODEL,
+  const response = await callGeminiChat({
+    model: process.env.GEMINI_COMMENTARY_MODEL || 'gemini-3.5-flash-lite',
     system:
       'For each ball in the JSON, write exactly one concise factual sentence using only the supplied participants, event type, runs, and score. Do not describe shots, fielding, intent, or other details that are not explicitly present. Do not invent details or numbers. Return only valid JSON in the form {"commentaries":[{"seq":1,"commentary":"..."}]}; include every supplied seq exactly once.',
     user: JSON.stringify({ balls: ballFacts }),
