@@ -131,8 +131,38 @@ export async function generateNextBall(matchId, hub, hooks = {}) {
       legalBalls = 0;
     }
 
-    const nextSeq = (match.lastSeq || 0) + 1;
-    const outcome = pickWeightedOutcome();
+    // Find the highest sequence already persisted.
+const latestBall = await Ball.findOne({ matchId })
+  .sort({ seq: -1 })
+  .select('seq')
+  .lean();
+
+const latestSeq = Math.max(
+  match.lastSeq || 0,
+  latestBall?.seq || 0
+);
+
+// Repair a stale match counter if necessary.
+await Match.updateOne(
+  { matchId },
+  { $max: { lastSeq: latestSeq } }
+);
+
+// Atomically reserve the next sequence number.
+// MongoDB ensures concurrent requests receive different numbers.
+const updatedMatch = await Match.findOneAndUpdate(
+  { matchId },
+  { $inc: { lastSeq: 1 } },
+  { new: true }
+);
+
+if (!updatedMatch) {
+  throw new Error(`Match "${matchId}" not found`);
+}
+
+const nextSeq = updatedMatch.lastSeq;
+
+const outcome = pickWeightedOutcome();
 
     const overBeforeBall = Math.floor(legalBalls / 6) + 1;
     const ballInOver = (legalBalls % 6) + 1;
@@ -184,8 +214,6 @@ export async function generateNextBall(matchId, hub, hooks = {}) {
     };
 
     const ballDoc = await Ball.create(ballData);
-
-    match.lastSeq = nextSeq;
     match.loopCount = currentLoop;
     match.innings = currentInnings;
     match.battingTeam = battingTeam;

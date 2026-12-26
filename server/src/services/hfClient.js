@@ -85,14 +85,18 @@ export function getConfiguredProviderInfo() {
 }
 
 /** Calls a configured OpenAI-compatible chat provider. Returns null on failure. */
-export async function callHuggingFaceChat({ system, user, maxTokens = 120, temperature = 0.2, timeoutMs = 4500 }) {
+export async function callHuggingFaceChat({ system, user,model: requestedModel, maxTokens = 120, temperature = 0.2, timeoutMs = 4500 }) {
   const provider = resolveProvider();
   if (!provider?.token) return null;
   if (Date.now() < rateLimitedUntil) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
-  let model = workingModelUrl === provider.url && workingModel ? workingModel : provider.model;
+  let model = requestedModel || (
+  workingModelUrl === provider.url && workingModel
+    ? workingModel
+    : provider.model
+);
 
   async function requestModel(model) {
     return fetch(provider.url, {
@@ -102,14 +106,22 @@ export async function callHuggingFaceChat({ system, user, maxTokens = 120, tempe
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model,
-        messages: [
-          ...(system ? [{ role: 'system', content: system }] : []),
-          { role: 'user', content: user },
-        ],
+  model,
+  messages: [
+    ...(system ? [{ role: 'system', content: system }] : []),
+    { role: 'user', content: user },
+  ],
+  ...(provider.url.includes('api.groq.com')
+    ? {
+        max_completion_tokens: maxTokens,
+        reasoning_effort: 'low',
+        include_reasoning: false,
+      }
+    : {
         max_tokens: maxTokens,
-        temperature,
       }),
+  temperature,
+}),
       signal: controller.signal,
     });
   }

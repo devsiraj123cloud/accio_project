@@ -1,7 +1,21 @@
 import jwt from 'jsonwebtoken';
 
 export function getJwtSecret() {
-  return process.env.JWT_SECRET || 'change-me-in-production-super-secret-key';
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret) {
+    throw new Error(
+      'JWT_SECRET is missing. Please set JWT_SECRET in the environment.'
+    );
+  }
+
+  if (secret.length < 32) {
+    throw new Error(
+      'JWT_SECRET must be at least 32 characters long.'
+    );
+  }
+
+  return secret;
 }
 
 export function signAuthToken(user) {
@@ -32,7 +46,9 @@ export function requireAuth(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, getJwtSecret());
+    const payload = jwt.verify(token, getJwtSecret(),{
+      algorithms: ['HS256']
+    });
     req.user = {
       id: payload.sub,
       email: payload.email,
