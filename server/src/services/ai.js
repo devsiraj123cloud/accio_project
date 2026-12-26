@@ -127,7 +127,7 @@ export async function generateAndBroadcastCommentaryBatch(entries) {
   }));
 
   const response = await callGeminiText({
-    model: process.env.GEMINI_COMMENTARY_MODEL,
+    model: process.env.GEMINI_COMMENTARY_MODEL || 'gemini-3.5-flash-lite',
     system:
       'For each ball in the JSON, write exactly one concise factual sentence using only the supplied participants, event type, runs, and score. Do not describe shots, fielding, intent, or other details that are not explicitly present. Do not invent details or numbers. Return only valid JSON in the form {"commentaries":[{"seq":1,"commentary":"..."}]}; include every supplied seq exactly once.',
     user: JSON.stringify({ balls: ballFacts }),
@@ -183,7 +183,7 @@ export async function generateInningsSummary(ballDoc, match, hub) {
   ];
 
   const aiSummary = await callGeminiText({
-    model: process.env.GEMINI_SUMMARY_MODEL,
+    model: process.env.GEMINI_SUMMARY_MODEL || 'gemini-3.5-flash-lite',
     system:
       'Summarize this cricket innings in 1 short sentence using ONLY the provided JSON facts. Do not invent any number.',
     user: JSON.stringify({
