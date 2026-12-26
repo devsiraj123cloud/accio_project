@@ -1,35 +1,31 @@
-﻿# Krikbuzz Live
+# Krikbuzz Live
 
-A real-time cricket match centre for following the action ball by ball. Krikbuzz Live combines a live scoreboard, AI commentary, over predictions, fan chat, match Q&A, and replay in a mobile-first web app.
+Krikbuzz Live is a real-time cricket match centre with live scoring, ball-by-ball commentary, predictions, leaderboard, fan chat, match Q&A, and innings summaries.
 
 ## Features
 
-- Live score, innings summary, and ball-by-ball feed
-- Reconnecting WebSocket stream that replays missed deliveries
-- Over-run predictions with a leaderboard
-- Moderated, rate-limited fan chat
+- Live scoreboard and persisted ball-by-ball feed
+- WebSocket updates with reconnect replay
+- Over-run predictions and leaderboard
+- Authenticated, rate-limited fan chat with AI moderation
 - Match Q&A grounded in recorded match data
-- Over replay with playback controls
-- Demo match simulator for a continuously updating local match
+- Ball-by-ball AI commentary and innings summaries with exactly three highlights
+- Over replay and demo match simulator
 
 ## Tech stack
 
 | Area | Technologies |
 | --- | --- |
 | Frontend | Next.js 15, React 19 |
-| Backend | Node.js, Express, WebSocket (`ws`) |
-| Database | MongoDB 7, Mongoose |
-| AI | Groq with deterministic fallbacks |
+| Backend | Node.js, Express, WebSocket (ws) |
+| Database | MongoDB, Mongoose |
+| Cross-instance events | Redis Pub/Sub with ioredis |
+| AI | Gemini for commentary, summaries, and chat moderation; Groq for Ask the Match |
+| Hosting | Vercel (frontend), Render (backend) |
 
 ## Run locally
 
-### Requirements
-
-- Node.js and npm
-- Docker (for the included MongoDB service), or a MongoDB instance
-- Optional: an API key for AI-generated commentary and answers
-
-### 1. Start MongoDB
+Requirements: Node.js, npm, and MongoDB (local or hosted). Redis is required when testing cross-instance WebSocket fanout.
 
 From the project root:
 
@@ -37,9 +33,7 @@ From the project root:
 docker compose up -d
 ```
 
-### 2. Configure and start the backend
-
-In PowerShell:
+Configure the backend:
 
 ```powershell
 cd server
@@ -48,11 +42,7 @@ npm install
 npm run dev
 ```
 
-The API runs at `http://localhost:4000`. Edit `server/.env` to add an AI provider key if you want AI-generated responses. The app also has deterministic fallbacks when no provider is configured.
-
-### 3. Configure and start the frontend
-
-Open a second terminal at the project root:
+Configure the frontend in a second terminal:
 
 ```powershell
 cd web
@@ -61,53 +51,64 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open http://localhost:3000. Set real credentials and provider model IDs in server/.env; never commit that file. The backend uses deterministic, match-fact-based fallbacks for commentary and summaries when Gemini is unavailable. Chat moderation fails closed when Gemini moderation is unavailable.
 
-## Deploy
+## Environment variables
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the Vercel, Render, MongoDB Atlas, and Upstash setup.
+See server/.env.example for the variable names. Production secrets belong in the hosting provider's environment settings, not in Git.
 
-## Demo admin account
+- GEMINI_API_KEY: Gemini API key.
+- GEMINI_COMMENTARY_MODEL: model ID used for batched ball commentary.
+- GEMINI_SUMMARY_MODEL: model ID used for innings summaries.
+- MODERATION_MODEL: Gemini model ID used for chat moderation.
+- GROQ_API_KEY and LLM_ASK_MODEL: Groq credentials/model for Ask the Match.
+- MONGODB_URI, REDIS_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD, CORS_ORIGIN: backend configuration.
+- START_DEMO_SIMULATOR: enable or disable the demo simulator.
 
-The server creates the admin account from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `server/.env`. Set a unique password with at least 12 characters before starting the backend. Do not use development credentials in a hosted deployment.
+## Tests
 
-## Useful commands
-
-Run backend unit tests:
+Run backend tests:
 
 ```bash
 cd server
 npm test
 ```
 
-Run the 50-client WebSocket fan-out check against a running backend:
+Run the 50-client WebSocket fanout check against a running backend:
 
 ```bash
-cd server
 node tests/realtime50.js
+```
+
+Run the Redis two-instance check with Redis configured:
+
+```bash
+node tests/redis-two-instance.js
 ```
 
 ## API overview
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/health` | Check API and database status |
-| `POST /api/auth/signup` | Create a fan account |
-| `POST /api/auth/login` | Sign in |
-| `GET /api/matches` | List matches and scoreboards |
-| `GET /api/matches/:id/balls?since=<seq>` | Fetch deliveries after a sequence number |
-| `GET /api/matches/:id/replay/overs` | List recorded overs for replay |
-| `GET /api/matches/:id/leaderboard` | Get the prediction leaderboard |
-| `POST /api/matches/:id/predictions` | Submit an over-run prediction (requires a bearer token) |
-| `POST /api/matches/:id/chat` | Send a moderated chat message (requires a bearer token) |
-| `POST /api/matches/:id/ask` | Ask a question grounded in match data |
-| `POST /api/matches/:id/simulate` | Bowl the next delivery (admin only) |
-| `WS /ws?matchId=<id>&since=<seq>` | Receive live balls and replay missed ones |
+| GET /api/health | API and database health |
+| POST /api/auth/signup | Create a fan account |
+| POST /api/auth/login | Sign in |
+| GET /api/matches | List matches |
+| GET /api/matches/:id/balls?since=seq | Fetch balls after a sequence |
+| GET /api/matches/:id/replay/overs | List replayable overs |
+| GET /api/matches/:id/leaderboard | Prediction leaderboard |
+| POST /api/matches/:id/predictions | Submit a prediction (bearer token required) |
+| POST /api/matches/:id/chat | Send moderated chat (bearer token required) |
+| POST /api/matches/:id/ask | Ask a match-grounded question |
+| POST /api/matches/:id/simulate | Bowl the next delivery (admin only) |
+| WS /ws?matchId=id&since=seq | Live updates and missed-ball replay |
 
 ## Project layout
 
 ```text
-server/             Express API, WebSocket hub, simulator, and tests
+server/             Express API, MongoDB models, AI services, WebSocket hub
 web/                Next.js frontend
-docker-compose.yml   Local MongoDB service
+docker-compose.yml  Local service configuration
+README.md           Setup, features, tests, and API overview
+ARCHITECTURE.md     System design, data flow, and trade-offs
 ```

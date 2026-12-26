@@ -1,6 +1,6 @@
 import { Ball } from '../models/Ball.js';
 import { Match } from '../models/Match.js';
-import { callGeminiChat, callHuggingFaceChat, getConfiguredProviderInfo } from './hfClient.js';
+import { callGeminiChat, callHuggingFaceChat } from './hfClient.js';
 import { callGeminiText } from './geminiClient.js';
 import { computeMatchFacts, answerQuestionFromFacts, isOutOfScopeQuestion } from '../utils/matchStats.js';
 
@@ -183,7 +183,7 @@ export async function generateInningsSummary(ballDoc, match, hub) {
   ];
 
   const aiSummary = await callGeminiText({
-    model: process.env.GEMINI_SUMMARY_MODEL,
+    model: process.env.GEMINI_SUMMARY_MODEL || 'gemini-3.5-flash-lite',
     system:
       'Summarize this cricket innings in 1 short sentence using ONLY the provided JSON facts. Do not invent any number.',
     user: JSON.stringify({
