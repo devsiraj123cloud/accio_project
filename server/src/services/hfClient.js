@@ -1,5 +1,81 @@
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GEMINI_MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const geminiModelCooldowns = new Map();
+
+/**
+ * Calls Gemini for commentary and returns null on failure so callers can use
+ * their deterministic local fallback.
+ */
+export async function callGeminiChat({
+  system,
+  user,
+  model = process.env.GEMINI_COMMENTARY_MODEL || 'gemini-3.5-flash-lite',
+  maxTokens = 120,
+  temperature = 0.2,
+  timeoutMs = 4500,
+}) {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    console.error('GEMINI_API_KEY is missing.');
+    return null;
+  }
+
+  if (!model) {
+    console.error('No Gemini model was specified for this request.');
+    return null;
+  }
+
+  const modelUrl = `${GEMINI_MODELS_URL}/${encodeURIComponent(model)}`;
+  const cooldownUntil = geminiModelCooldowns.get(modelUrl) || 0;
+  if (Date.now() < cooldownUntil) return null;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${modelUrl}:generateContent`, {
+      method: 'POST',
+      headers: {
+        'x-goog-api-key': apiKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        ...(system ? { system_instruction: { parts: [{ text: system }] } } : {}),
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          temperature,
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    if (response.status === 429) {
+      geminiModelCooldowns.set(modelUrl, Date.now() + DEFAULT_RATE_LIMIT_COOLDOWN_MS);
+      console.warn(`Gemini model ${model} rate limited. Using local fallback for ${Math.ceil(DEFAULT_RATE_LIMIT_COOLDOWN_MS / 1000)} seconds.`);
+      return null;
+    }
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => '');
+      console.error(`Gemini API error (${response.status}):`, errorText.slice(0, 300));
+      return null;
+    }
+
+    const data = await response.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const content = parts.map((part) => part.text || '').join('').trim();
+    return content || null;
+  } catch (error) {
+    console.error('Gemini API request failed:', error.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 30_000;
 
 // Keep separate cooldowns for the two configured models.
